@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # 1. Database Relasional PostgreSQL 16
+  postgres:
+    image: postgres:16-alpine
+    container_name: schoolserve-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME:-schoolserve_db}
+      POSTGRES_USER: ${DB_USER:-schoolserve_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-SecretSchoolServePassword2026!}
+      TZ: Asia/Jakarta
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-schoolserve_user} -d ${DB_NAME:-schoolserve_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. In-Memory Cache & Message Broker Redis 7
+  redis:
+    image: redis:7-alpine
+    container_name: schoolserve-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 3. Backend REST API Golang (Gin Framework + GORM)
+  backend:
+    build:
+      context: .
+      dockerfile: ./server/Dockerfile
+    container_name: schoolserve-backend
+    restart: always
+    environment:
+      PORT: 8080
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-schoolserve_user}
+      DB_PASSWORD: ${DB_PASSWORD:-SecretSchoolServePassword2026!}
+      DB_NAME: ${DB_NAME:-schoolserve_db}
+      REDIS_ADDR: redis:6379
+      JWT_SECRET: ${JWT_SECRET:-SchoolServeSuperSecret2026Key!}
+      BASE_URL: http://localhost:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  # 4. Frontend Web Portal (React + Vite + Tailwind + Nginx)
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: schoolserve-frontend
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+    driver: local

@@ -1,0 +1,6 @@
+{
+  "name": "SchoolServe - Smart School Administration & E-Surat",
+  "description": "Platform manajemen persuratan digital, e-surat resmi ber-QR verifikasi, alur persetujuan bertingkat, dan digital service desk terpadu untuk sekolah Indonesia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
