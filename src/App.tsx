@@ -18,6 +18,7 @@ import { AuditLogView } from './components/admin/AuditLogView';
 import { DocumentVerificationModal } from './components/verification/DocumentVerificationModal';
 import { DockerDocsModal } from './components/infrastructure/DockerDocsModal';
 import { LandingPage } from './components/landing/LandingPage';
+import { FirebaseErrorBoundary } from './components/common/FirebaseErrorBoundary';
 
 const AppContent: React.FC = () => {
   const { 
@@ -159,8 +160,10 @@ const AppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
+    <FirebaseErrorBoundary>
+      <AppProvider>
+        <AppContent />
+      </AppProvider>
+    </FirebaseErrorBoundary>
   );
 }

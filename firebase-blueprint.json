@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Non-PII public profile metadata for a SchoolServe user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["ADMIN", "KEPALA_SEKOLAH", "PETUGAS_TU", "GURU", "SISWA", "ALUMNI"] },
+        "classOrGradYear": { "type": "string", "maxLength": 80 },
+        "activeStatus": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "role", "activeStatus", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact and identity numbers for a SchoolServe user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "nisn": { "type": "string", "maxLength": 32 },
+        "nip": { "type": "string", "maxLength": 40 },
+        "username": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Official institutional profile and letter numbering settings.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "npsn": { "type": "string", "minLength": 8, "maxLength": 20, "pattern": "^[0-9]+$" },
+        "address": { "type": "string", "maxLength": 250 },
+        "provinceCity": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 160 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "principalNip": { "type": "string", "maxLength": 40 },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "semester": { "type": "string", "maxLength": 20 },
+        "officialStampText": { "type": "string", "maxLength": 200 },
+        "operatingHours": { "type": "string", "maxLength": 120 },
+        "autoNumberFormat": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "npsn", "address", "provinceCity", "principalName", "principalNip", "updatedAt"]
+    },
+    "ServiceCatalogItem": {
+      "title": "ServiceCatalogItem",
+      "description": "Catalog definition of an administrative or correspondence service.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["SISWA_AKTIF", "ALUMNI", "GURU_STAF", "PERSURATAN_UMUM"] },
+        "targetAudience": { "type": "array" },
+        "description": { "type": "string", "maxLength": 800 },
+        "slaDays": { "type": "number" },
+        "feeAmount": { "type": "number" },
+        "active": { "type": "boolean" },
+        "requiresTeacherVerification": { "type": "boolean" },
+        "requiresPrincipalApproval": { "type": "boolean" },
+        "formFields": { "type": "array" },
+        "requirements": { "type": "array" },
+        "templateCode": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "category", "active", "slaDays", "feeAmount"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "A digital correspondence or administrative service ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "string", "maxLength": 40, "pattern": "^TKT-[0-9]{6}-[0-9]{4}$" },
+        "serviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceName": { "type": "string", "maxLength": 160 },
+        "serviceCategory": { "type": "string", "maxLength": 64 },
+        "applicantUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "maxLength": 120 },
+        "applicantRole": { "type": "string", "enum": ["ADMIN", "KEPALA_SEKOLAH", "PETUGAS_TU", "GURU", "SISWA", "ALUMNI"] },
+        "applicantIdentifier": { "type": "string", "maxLength": 40 },
+        "applicantClassOrYear": { "type": "string", "maxLength": 80 },
+        "applicantPhone": { "type": "string", "maxLength": 40 },
+        "applicantEmail": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "NEEDS_REVISION", "VERIFIED", "PENDING_APPROVAL", "APPROVED", "REJECTED", "ISSUED", "COMPLETED", "CANCELLED"] },
+        "assignedOfficerName": { "type": "string", "maxLength": 120 },
+        "assignedOfficerId": { "type": "string", "maxLength": 128 },
+        "slaDueDate": { "type": "string", "maxLength": 40 },
+        "formValues": { "type": "object" },
+        "attachments": { "type": "array" },
+        "statusHistory": { "type": "array" },
+        "approvals": { "type": "array" },
+        "issuedDocumentId": { "type": "string", "maxLength": 128 },
+        "issuedLetterNumber": { "type": "string", "maxLength": 120 },
+        "verificationToken": { "type": "string", "maxLength": 64 },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "revisionNotes": { "type": "string", "maxLength": 600 },
+        "rejectionReason": { "type": "string", "maxLength": 600 },
+        "principalSignatureDataUrl": { "type": "string", "maxLength": 200000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketNumber", "serviceId", "serviceName", "applicantUid", "applicantName", "applicantRole", "status", "createdAt", "updatedAt"]
+    },
+    "LetterTemplate": {
+      "title": "LetterTemplate",
+      "description": "Dynamic official school letter template.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "classificationCode": { "type": "string", "maxLength": 32 },
+        "numberPattern": { "type": "string", "maxLength": 120 },
+        "bodyTemplate": { "type": "string", "maxLength": 8000 },
+        "signatoryTitle": { "type": "string", "maxLength": 120 },
+        "signatoryName": { "type": "string", "maxLength": 120 },
+        "signatoryNip": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "classificationCode", "active", "version"]
+    },
+    "IssuedDocument": {
+      "title": "IssuedDocument",
+      "description": "Issued official electronic letter record with QR verification token.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "applicantUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "string", "maxLength": 40 },
+        "letterNumber": { "type": "string", "maxLength": 120 },
+        "templateCode": { "type": "string", "maxLength": 64 },
+        "documentTitle": { "type": "string", "maxLength": 160 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "recipientIdentifier": { "type": "string", "maxLength": 64 },
+        "issuedDate": { "type": "string", "maxLength": 40 },
+        "issuedBy": { "type": "string", "maxLength": 120 },
+        "signatoryName": { "type": "string", "maxLength": 120 },
+        "signatoryNip": { "type": "string", "maxLength": 40 },
+        "verificationToken": { "type": "string", "maxLength": 64 },
+        "integrityHash": { "type": "string", "maxLength": 128 },
+        "fileSizeBytes": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "revocationReason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requestId", "applicantUid", "letterNumber", "documentTitle", "recipientName", "verificationToken", "status", "createdAt", "updatedAt"]
+    },
+    "VerificationPublic": {
+      "title": "VerificationPublic",
+      "description": "PII-free public QR verification record keyed by token.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "letterNumber": { "type": "string", "maxLength": 120 },
+        "documentTitle": { "type": "string", "maxLength": 160 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "issuedDate": { "type": "string", "maxLength": 40 },
+        "signatoryName": { "type": "string", "maxLength": 120 },
+        "integrityHash": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "letterNumber", "documentTitle", "recipientName", "status", "updatedAt"]
+    },
+    "IncomingLetter": {
+      "title": "IncomingLetter",
+      "description": "Incoming external institutional correspondence log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agendaNumber": { "type": "string", "maxLength": 64 },
+        "referenceNumber": { "type": "string", "maxLength": 120 },
+        "originAgency": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "receivedDate": { "type": "string", "maxLength": 40 },
+        "letterDate": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "fileAttachmentName": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["BELUM_DISPOSISI", "SUDAH_DISPOSISI", "DITINDAKLANJUTI", "ARSIP"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "agendaNumber", "referenceNumber", "originAgency", "subject", "status", "createdAt", "updatedAt"]
+    },
+    "OutgoingLetter": {
+      "title": "OutgoingLetter",
+      "description": "Outgoing institutional correspondence agenda item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agendaNumber": { "type": "string", "maxLength": 64 },
+        "letterNumber": { "type": "string", "maxLength": 120 },
+        "recipient": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 240 },
+        "sendDate": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "signedBy": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["DRAFT", "DISETUJUI", "TERKIRIM", "ARSIP"] },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "verificationToken": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "agendaNumber", "letterNumber", "recipient", "subject", "status", "createdAt", "updatedAt"]
+    },
+    "Disposition": {
+      "title": "Disposition",
+      "description": "Principal instruction and task assignment for an incoming letter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "incomingLetterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "incomingLetterSubject": { "type": "string", "maxLength": 240 },
+        "incomingLetterOrigin": { "type": "string", "maxLength": 160 },
+        "principalInstructions": { "type": "string", "maxLength": 800 },
+        "targetRole": { "type": "string", "enum": ["ADMIN", "KEPALA_SEKOLAH", "PETUGAS_TU", "GURU", "SISWA", "ALUMNI"] },
+        "targetOfficerName": { "type": "string", "maxLength": 120 },
+        "deadlineDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["MENUNGGU", "DIPROSES", "SELESAI"] },
+        "responseNotes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "incomingLetterId", "principalInstructions", "targetRole", "status", "createdAt", "updatedAt"]
+    },
+    "ExpeditionLog": {
+      "title": "ExpeditionLog",
+      "description": "Physical and digital document handover receipt record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNumber": { "type": "string", "maxLength": 64 },
+        "letterNumber": { "type": "string", "maxLength": 120 },
+        "documentTitle": { "type": "string", "maxLength": 160 },
+        "recipientName": { "type": "string", "maxLength": 120 },
+        "recipientType": { "type": "string", "enum": ["SISWA", "ALUMNI", "GURU", "INSTANSI_LUAR", "ORANG_TUA"] },
+        "handoverDate": { "type": "string", "maxLength": 40 },
+        "receivedBy": { "type": "string", "maxLength": 120 },
+        "officerName": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["DISERAHKAN", "TERKIRIM_KURIR", "SELESAI_DIGITAL"] },
+        "verificationToken": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "receiptNumber", "letterNumber", "recipientName", "status", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User-scoped notification item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["STATUS_CHANGE", "APPROVAL_REQUIRED", "REVISION_REQUIRED", "DOCUMENT_ISSUED", "SLA_WARNING"] },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "targetRoles": { "type": "array" },
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "targetUid", "title", "message", "type", "read", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only security and workflow audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["ADMIN", "KEPALA_SEKOLAH", "PETUGAS_TU", "GURU", "SISWA", "ALUMNI"] },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "ipAddress": { "type": "string", "maxLength": 64 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorName", "actorRole", "action", "entityType", "entityId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Non-PII public user profile documents keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII user contact and student/staff identifier records."
+    },
+    "/school_settings/main": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Institutional settings document for SMK Negeri 46 Jakarta."
+    },
+    "/service_catalog/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceCatalogItem" },
+      "description": "Service catalog definitions for student, alumni, and staff correspondence."
+    },
+    "/letter_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/LetterTemplate" },
+      "description": "Official dynamic letter templates."
+    },
+    "/service_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Digital correspondence service requests and workflow history."
+    },
+    "/issued_documents/{docId}": {
+      "schema": { "$ref": "#/entities/IssuedDocument" },
+      "description": "Officially issued electronic documents."
+    },
+    "/verification_public/{token}": {
+      "schema": { "$ref": "#/entities/VerificationPublic" },
+      "description": "PII-free public QR verification index keyed by verification token."
+    },
+    "/incoming_letters/{letterId}": {
+      "schema": { "$ref": "#/entities/IncomingLetter" },
+      "description": "Incoming institutional letters log."
+    },
+    "/outgoing_letters/{letterId}": {
+      "schema": { "$ref": "#/entities/OutgoingLetter" },
+      "description": "Outgoing institutional letters agenda."
+    },
+    "/dispositions/{dispId}": {
+      "schema": { "$ref": "#/entities/Disposition" },
+      "description": "Principal dispositions linked to incoming letters."
+    },
+    "/expeditions/{expId}": {
+      "schema": { "$ref": "#/entities/ExpeditionLog" },
+      "description": "Document handover expedition receipts."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User-targeted workflow notifications."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and administrative audit logs."
+    }
+  }
+}

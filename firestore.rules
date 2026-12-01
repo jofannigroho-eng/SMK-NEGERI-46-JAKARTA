@@ -1,0 +1,711 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers (Phase 3)
+    // =========================================================================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'dcntk894@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStaff() {
+      return isAdmin() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)));
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'KEPALA_SEKOLAH', 'PETUGAS_TU', 'GURU', 'SISWA', 'ALUMNI'];
+    }
+
+    function isValidRequestStatus(status) {
+      return status in [
+        'DRAFT',
+        'SUBMITTED',
+        'UNDER_REVIEW',
+        'NEEDS_REVISION',
+        'VERIFIED',
+        'PENDING_APPROVAL',
+        'APPROVED',
+        'REJECTED',
+        'ISSUED',
+        'COMPLETED',
+        'CANCELLED'
+      ];
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Pillar 2: Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['id', 'name', 'role', 'activeStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'role', 'classOrGradYear', 'activeStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidRole(data.role)
+        && data.activeStatus is bool
+        && (!('classOrGradYear' in data) || (data.classOrGradYear is string && data.classOrGradYear.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['userId', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'email', 'phone', 'nisn', 'nip', 'username', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('nisn' in data) || (data.nisn is string && data.nisn.size() <= 32))
+        && (!('nip' in data) || (data.nip is string && data.nip.size() <= 40))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll(['name', 'npsn', 'address', 'provinceCity', 'principalName', 'principalNip', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'npsn', 'address', 'provinceCity', 'phone', 'email', 'website',
+          'principalName', 'principalNip', 'academicYear', 'semester',
+          'officialStampText', 'operatingHours', 'autoNumberFormat', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.npsn is string && data.npsn.size() >= 8 && data.npsn.size() <= 20
+        && data.address is string && data.address.size() <= 250
+        && data.provinceCity is string && data.provinceCity.size() <= 120
+        && data.principalName is string && data.principalName.size() <= 120
+        && data.principalNip is string && data.principalNip.size() <= 40
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 160))
+        && (!('academicYear' in data) || (data.academicYear is string && data.academicYear.size() <= 20))
+        && (!('semester' in data) || (data.semester is string && data.semester.size() <= 20))
+        && (!('officialStampText' in data) || (data.officialStampText is string && data.officialStampText.size() <= 200))
+        && (!('operatingHours' in data) || (data.operatingHours is string && data.operatingHours.size() <= 120))
+        && (!('autoNumberFormat' in data) || (data.autoNumberFormat is string && data.autoNumberFormat.size() <= 120))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceCatalog(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'category', 'targetAudience', 'description', 'slaDays', 'feeAmount', 'active', 'formFields', 'requirements', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'code', 'name', 'category', 'targetAudience', 'description',
+          'slaDays', 'feeAmount', 'active', 'requiresTeacherVerification',
+          'requiresPrincipalApproval', 'formFields', 'requirements', 'templateCode', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.category in ['SISWA_AKTIF', 'ALUMNI', 'GURU_STAF', 'PERSURATAN_UMUM']
+        && data.targetAudience is list && data.targetAudience.size() >= 1 && data.targetAudience.size() <= 6
+        && data.targetAudience[0] is string
+        && data.description is string && data.description.size() <= 800
+        && data.slaDays is number && data.slaDays >= 0 && data.slaDays <= 60
+        && data.feeAmount is number && data.feeAmount >= 0
+        && data.active is bool
+        && data.formFields is list && data.formFields.size() <= 30
+        && data.requirements is list && data.requirements.size() <= 20
+        && (!('requiresTeacherVerification' in data) || data.requiresTeacherVerification is bool)
+        && (!('requiresPrincipalApproval' in data) || data.requiresPrincipalApproval is bool)
+        && (!('templateCode' in data) || (data.templateCode is string && data.templateCode.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLetterTemplate(data) {
+      return data.keys().hasAll(['id', 'code', 'name', 'category', 'classificationCode', 'numberPattern', 'bodyTemplate', 'signatoryTitle', 'signatoryName', 'signatoryNip', 'active', 'version', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'code', 'name', 'category', 'classificationCode', 'numberPattern',
+          'bodyTemplate', 'signatoryTitle', 'signatoryName', 'signatoryNip',
+          'active', 'version', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() <= 64
+        && data.name is string && data.name.size() <= 160
+        && data.category is string && data.category.size() <= 80
+        && data.classificationCode is string && data.classificationCode.size() <= 32
+        && data.numberPattern is string && data.numberPattern.size() <= 120
+        && data.bodyTemplate is string && data.bodyTemplate.size() <= 8000
+        && data.signatoryTitle is string && data.signatoryTitle.size() <= 120
+        && data.signatoryName is string && data.signatoryName.size() <= 120
+        && data.signatoryNip is string && data.signatoryNip.size() <= 40
+        && data.active is bool
+        && data.version is number
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll([
+          'id', 'ticketNumber', 'serviceId', 'serviceName', 'serviceCategory',
+          'applicantUid', 'applicantId', 'applicantName', 'applicantRole',
+          'applicantIdentifier', 'applicantClassOrYear', 'applicantPhone', 'applicantEmail',
+          'status', 'slaDueDate', 'formValues', 'attachments', 'statusHistory', 'approvals',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ticketNumber', 'serviceId', 'serviceName', 'serviceCategory',
+          'applicantUid', 'applicantId', 'applicantName', 'applicantRole',
+          'applicantIdentifier', 'applicantClassOrYear', 'applicantPhone', 'applicantEmail',
+          'status', 'assignedOfficerName', 'assignedOfficerId', 'slaDueDate',
+          'formValues', 'attachments', 'statusHistory', 'approvals',
+          'issuedDocumentId', 'issuedLetterNumber', 'verificationToken',
+          'completedAt', 'revisionNotes', 'rejectionReason', 'principalSignatureDataUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ticketNumber is string && data.ticketNumber.size() <= 40
+        && isValidId(data.serviceId)
+        && data.serviceName is string && data.serviceName.size() <= 160
+        && data.serviceCategory is string && data.serviceCategory.size() <= 64
+        && isValidId(data.applicantUid)
+        && isValidId(data.applicantId)
+        && data.applicantName is string && data.applicantName.size() >= 1 && data.applicantName.size() <= 120
+        && isValidRole(data.applicantRole)
+        && data.applicantIdentifier is string && data.applicantIdentifier.size() <= 40
+        && data.applicantClassOrYear is string && data.applicantClassOrYear.size() <= 80
+        && data.applicantPhone is string && data.applicantPhone.size() <= 40
+        && data.applicantEmail is string && data.applicantEmail.size() <= 160
+        && isValidRequestStatus(data.status)
+        && data.slaDueDate is string && data.slaDueDate.size() <= 40
+        && data.formValues is map
+        && data.attachments is list && data.attachments.size() <= 20
+        && data.statusHistory is list && data.statusHistory.size() >= 1 && data.statusHistory.size() <= 50
+        && data.approvals is list && data.approvals.size() <= 10
+        && (!('assignedOfficerName' in data) || (data.assignedOfficerName is string && data.assignedOfficerName.size() <= 120))
+        && (!('assignedOfficerId' in data) || (data.assignedOfficerId is string && data.assignedOfficerId.size() <= 128))
+        && (!('issuedDocumentId' in data) || (data.issuedDocumentId is string && data.issuedDocumentId.size() <= 128))
+        && (!('issuedLetterNumber' in data) || (data.issuedLetterNumber is string && data.issuedLetterNumber.size() <= 120))
+        && (!('verificationToken' in data) || (data.verificationToken is string && data.verificationToken.size() <= 64))
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 40))
+        && (!('revisionNotes' in data) || (data.revisionNotes is string && data.revisionNotes.size() <= 600))
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 600))
+        && (!('principalSignatureDataUrl' in data) || (data.principalSignatureDataUrl is string && data.principalSignatureDataUrl.size() <= 200000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIssuedDocument(data) {
+      return data.keys().hasAll([
+          'id', 'requestId', 'applicantUid', 'ticketNumber', 'letterNumber',
+          'templateCode', 'documentTitle', 'recipientName', 'recipientIdentifier',
+          'issuedDate', 'issuedBy', 'signatoryName', 'signatoryNip',
+          'verificationToken', 'integrityHash', 'fileSizeBytes', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'requestId', 'applicantUid', 'ticketNumber', 'letterNumber',
+          'templateCode', 'documentTitle', 'recipientName', 'recipientIdentifier',
+          'issuedDate', 'issuedBy', 'signatoryName', 'signatoryNip',
+          'verificationToken', 'integrityHash', 'fileSizeBytes', 'status',
+          'revocationReason', 'principalSignatureDataUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.requestId)
+        && isValidId(data.applicantUid)
+        && data.ticketNumber is string && data.ticketNumber.size() <= 40
+        && data.letterNumber is string && data.letterNumber.size() <= 120
+        && data.templateCode is string && data.templateCode.size() <= 64
+        && data.documentTitle is string && data.documentTitle.size() <= 160
+        && data.recipientName is string && data.recipientName.size() <= 120
+        && data.recipientIdentifier is string && data.recipientIdentifier.size() <= 64
+        && data.issuedDate is string && data.issuedDate.size() <= 40
+        && data.issuedBy is string && data.issuedBy.size() <= 120
+        && data.signatoryName is string && data.signatoryName.size() <= 120
+        && data.signatoryNip is string && data.signatoryNip.size() <= 40
+        && isValidId(data.verificationToken)
+        && data.integrityHash is string && data.integrityHash.size() <= 128
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0
+        && data.status in ['ACTIVE', 'REVOKED']
+        && (!('revocationReason' in data) || (data.revocationReason is string && data.revocationReason.size() <= 400))
+        && (!('principalSignatureDataUrl' in data) || (data.principalSignatureDataUrl is string && data.principalSignatureDataUrl.size() <= 200000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationPublic(data) {
+      return data.keys().hasAll(['token', 'letterNumber', 'documentTitle', 'recipientName', 'issuedDate', 'signatoryName', 'integrityHash', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['token', 'letterNumber', 'documentTitle', 'recipientName', 'issuedDate', 'signatoryName', 'integrityHash', 'status', 'updatedAt'])
+        && isValidId(data.token)
+        && data.letterNumber is string && data.letterNumber.size() <= 120
+        && data.documentTitle is string && data.documentTitle.size() <= 160
+        && data.recipientName is string && data.recipientName.size() <= 120
+        && data.issuedDate is string && data.issuedDate.size() <= 40
+        && data.signatoryName is string && data.signatoryName.size() <= 120
+        && data.integrityHash is string && data.integrityHash.size() <= 128
+        && data.status in ['ACTIVE', 'REVOKED']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIncomingLetter(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'agendaNumber', 'referenceNumber', 'originAgency', 'subject', 'receivedDate', 'letterDate', 'category', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'agendaNumber', 'referenceNumber', 'originAgency', 'subject', 'receivedDate', 'letterDate', 'category', 'fileAttachmentName', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.agendaNumber is string && data.agendaNumber.size() <= 64
+        && data.referenceNumber is string && data.referenceNumber.size() <= 120
+        && data.originAgency is string && data.originAgency.size() <= 160
+        && data.subject is string && data.subject.size() <= 240
+        && data.receivedDate is string && data.receivedDate.size() <= 40
+        && data.letterDate is string && data.letterDate.size() <= 40
+        && data.category is string && data.category.size() <= 80
+        && (!('fileAttachmentName' in data) || (data.fileAttachmentName is string && data.fileAttachmentName.size() <= 160))
+        && data.status in ['BELUM_DISPOSISI', 'SUDAH_DISPOSISI', 'DITINDAKLANJUTI', 'ARSIP']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOutgoingLetter(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'agendaNumber', 'letterNumber', 'recipient', 'subject', 'sendDate', 'category', 'signedBy', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'agendaNumber', 'letterNumber', 'recipient', 'subject', 'sendDate', 'category', 'signedBy', 'status', 'requestId', 'verificationToken', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.agendaNumber is string && data.agendaNumber.size() <= 64
+        && data.letterNumber is string && data.letterNumber.size() <= 120
+        && data.recipient is string && data.recipient.size() <= 160
+        && data.subject is string && data.subject.size() <= 240
+        && data.sendDate is string && data.sendDate.size() <= 40
+        && data.category is string && data.category.size() <= 80
+        && data.signedBy is string && data.signedBy.size() <= 120
+        && data.status in ['DRAFT', 'DISETUJUI', 'TERKIRIM', 'ARSIP']
+        && (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 128))
+        && (!('verificationToken' in data) || (data.verificationToken is string && data.verificationToken.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDisposition(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'incomingLetterId', 'incomingLetterSubject', 'incomingLetterOrigin', 'principalInstructions', 'targetRole', 'targetOfficerName', 'deadlineDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'incomingLetterId', 'incomingLetterSubject', 'incomingLetterOrigin', 'principalInstructions', 'targetRole', 'targetOfficerName', 'deadlineDate', 'status', 'responseNotes', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidId(data.incomingLetterId)
+        && data.incomingLetterSubject is string && data.incomingLetterSubject.size() <= 240
+        && data.incomingLetterOrigin is string && data.incomingLetterOrigin.size() <= 160
+        && data.principalInstructions is string && data.principalInstructions.size() <= 800
+        && isValidRole(data.targetRole)
+        && data.targetOfficerName is string && data.targetOfficerName.size() <= 120
+        && data.deadlineDate is string && data.deadlineDate.size() <= 40
+        && data.status in ['MENUNGGU', 'DIPROSES', 'SELESAI']
+        && (!('responseNotes' in data) || (data.responseNotes is string && data.responseNotes.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpeditionLog(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'receiptNumber', 'letterNumber', 'documentTitle', 'recipientName', 'recipientType', 'handoverDate', 'receivedBy', 'officerName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'receiptNumber', 'letterNumber', 'documentTitle', 'recipientName', 'recipientType', 'handoverDate', 'receivedBy', 'officerName', 'notes', 'phone', 'status', 'verificationToken', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.receiptNumber is string && data.receiptNumber.size() <= 64
+        && data.letterNumber is string && data.letterNumber.size() <= 120
+        && data.documentTitle is string && data.documentTitle.size() <= 160
+        && data.recipientName is string && data.recipientName.size() <= 120
+        && data.recipientType in ['SISWA', 'ALUMNI', 'GURU', 'INSTANSI_LUAR', 'ORANG_TUA']
+        && data.handoverDate is string && data.handoverDate.size() <= 40
+        && data.receivedBy is string && data.receivedBy.size() <= 120
+        && data.officerName is string && data.officerName.size() <= 120
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && data.status in ['DISERAHKAN', 'TERKIRIM_KURIR', 'SELESAI_DIGITAL']
+        && (!('verificationToken' in data) || (data.verificationToken is string && data.verificationToken.size() <= 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'targetUid', 'title', 'message', 'type', 'read', 'targetRoles', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'targetUid', 'title', 'message', 'type', 'requestId', 'read', 'targetRoles', 'targetUserId', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.targetUid)
+        && data.title is string && data.title.size() <= 160
+        && data.message is string && data.message.size() <= 500
+        && data.type in ['STATUS_CHANGE', 'APPROVAL_REQUIRED', 'REVISION_REQUIRED', 'DOCUMENT_ISSUED', 'SLA_WARNING']
+        && data.read is bool
+        && data.targetRoles is list && data.targetRoles.size() >= 1 && data.targetRoles.size() <= 6
+        && data.targetRoles[0] is string
+        && (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 128))
+        && (!('targetUserId' in data) || (data.targetUserId is string && data.targetUserId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorId', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'ipAddress', 'details', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorId', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'ipAddress', 'details', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorId is string && data.actorId.size() <= 128
+        && data.actorName is string && data.actorName.size() <= 120
+        && isValidRole(data.actorRole)
+        && data.action is string && data.action.size() <= 80
+        && data.entityType is string && data.entityType.size() <= 80
+        && data.entityId is string && data.entityId.size() <= 128
+        && data.ipAddress is string && data.ipAddress.size() <= 64
+        && data.details is string && data.details.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // Connection test document for startup connectivity validation
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin & Staff role registries (managed strictly by Admin)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    match /staff/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Users (Pillar 6 Split Collection: non-PII profile + isolated private PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isStaff());
+      allow list: if isSignedIn() && (existing().id == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().id == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().role in ['SISWA', 'ALUMNI'])
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().activeStatus == existing().activeStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'classOrGradYear', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/info {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().userId == userId
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming())
+          && incoming().userId == existing().userId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'nisn', 'nip', 'username', 'updatedAt']);
+        allow delete: if isValidId(userId) && isAdmin();
+      }
+    }
+
+    // Institutional School Settings (public read for landing page & official letterhead)
+    match /school_settings/main {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidSchoolSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Service Catalog
+    match /service_catalog/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().active == true || isStaff());
+      allow list: if existing().active == true || isBootstrappedAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(serviceId)
+        && isValidServiceCatalog(incoming())
+        && incoming().id == serviceId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    // Letter Templates
+    match /letter_templates/{templateId} {
+      allow get: if isValidId(templateId) && isSignedIn();
+      allow list: if isSignedIn() && (existing().active == true || isBootstrappedAdmin());
+      allow create, update: if isAdmin()
+        && isValidId(templateId)
+        && isValidLetterTemplate(incoming())
+        && incoming().id == templateId
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    // Service Requests (Tickets)
+    match /service_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().applicantUid == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().applicantUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidServiceRequest(incoming())
+        && incoming().id == requestId
+        && incoming().applicantUid == request.auth.uid
+        && (isAdmin() || incoming().status == 'SUBMITTED')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/service_catalog/$(incoming().serviceId));
+
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidServiceRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().applicantUid == existing().applicantUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().applicantUid == request.auth.uid
+            && existing().status == 'NEEDS_REVISION'
+            && incoming().status == 'UNDER_REVIEW'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['attachments', 'status', 'statusHistory', 'updatedAt'])) ||
+          (isStaff()
+            && !(existing().status in ['COMPLETED', 'REJECTED', 'CANCELLED'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'attachments', 'approvals', 'statusHistory',
+              'revisionNotes', 'rejectionReason', 'principalSignatureDataUrl',
+              'issuedDocumentId', 'issuedLetterNumber', 'verificationToken',
+              'completedAt', 'assignedOfficerName', 'assignedOfficerId', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Issued Official Documents
+    match /issued_documents/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && (existing().applicantUid == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().applicantUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isStaff()
+        && isValidId(docId)
+        && isValidIssuedDocument(incoming())
+        && incoming().id == docId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/service_requests/$(incoming().requestId));
+
+      allow update: if isStaff()
+        && isValidId(docId)
+        && isValidIssuedDocument(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revocationReason', 'updatedAt']));
+
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // PII-free Public QR Verification Index
+    match /verification_public/{token} {
+      allow get: if isValidId(token);
+      allow list: if false;
+      allow create, update: if isStaff()
+        && isValidId(token)
+        && isValidVerificationPublic(incoming())
+        && incoming().token == token
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(token) && isAdmin();
+    }
+
+    // Incoming Institutional Letters
+    match /incoming_letters/{letterId} {
+      allow get: if isValidId(letterId) && isStaff();
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isStaff()
+        && isValidId(letterId)
+        && isValidIncomingLetter(incoming())
+        && incoming().id == letterId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(letterId)
+        && isValidIncomingLetter(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']));
+
+      allow delete: if isValidId(letterId) && isAdmin();
+    }
+
+    // Outgoing Institutional Letters
+    match /outgoing_letters/{letterId} {
+      allow get: if isValidId(letterId) && isStaff();
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isStaff()
+        && isValidId(letterId)
+        && isValidOutgoingLetter(incoming())
+        && incoming().id == letterId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(letterId)
+        && isValidOutgoingLetter(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']));
+
+      allow delete: if isValidId(letterId) && isAdmin();
+    }
+
+    // Principal Dispositions
+    match /dispositions/{dispId} {
+      allow get: if isValidId(dispId) && isStaff();
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isStaff()
+        && isValidId(dispId)
+        && isValidDisposition(incoming())
+        && incoming().id == dispId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/incoming_letters/$(incoming().incomingLetterId));
+
+      allow update: if isStaff()
+        && isValidId(dispId)
+        && isValidDisposition(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().incomingLetterId == existing().incomingLetterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (existing().status != 'SELESAI' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'responseNotes', 'updatedAt'])));
+
+      allow delete: if isValidId(dispId) && isAdmin();
+    }
+
+    // Expedition Logs
+    match /expeditions/{expId} {
+      allow get: if isValidId(expId) && isStaff();
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isStaff()
+        && isValidId(expId)
+        && isValidExpeditionLog(incoming())
+        && incoming().id == expId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isStaff()
+        && isValidId(expId)
+        && isValidExpeditionLog(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']));
+
+      allow delete: if isValidId(expId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (existing().targetUid == request.auth.uid || isStaff());
+      allow list: if isSignedIn() && (existing().targetUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == notifId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isStaff() || incoming().targetUid == request.auth.uid);
+
+      allow update: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().targetUid == existing().targetUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (existing().targetUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])));
+
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    // Immutable Audit Logs
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().actorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().actorUid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

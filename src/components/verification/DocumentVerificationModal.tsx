@@ -24,7 +24,8 @@ interface DocumentVerificationModalProps {
 
 export const DocumentVerificationModal: React.FC<DocumentVerificationModalProps> = ({ onClose, initialToken }) => {
   const { 
-    verifyDocumentByToken, 
+    verifyDocumentByToken,
+    verifyDocumentByTokenAsync,
     issuedDocuments, 
     schoolSettings, 
     serviceRequests, 
@@ -42,17 +43,20 @@ export const DocumentVerificationModal: React.FC<DocumentVerificationModalProps>
     if (initialToken || verificationModalToken) {
       const targetToken = (initialToken || verificationModalToken)!.trim();
       setTokenInput(targetToken);
-      const result = verifyDocumentByToken(targetToken);
-      setVerifiedDoc(result);
+      const localResult = verifyDocumentByToken(targetToken);
+      setVerifiedDoc(localResult);
       setSearched(true);
+      void verifyDocumentByTokenAsync(targetToken).then((remote) => {
+        if (remote) setVerifiedDoc(remote);
+      });
     }
   }, [initialToken, verificationModalToken]);
 
-  const handleVerify = (e?: React.FormEvent) => {
+  const handleVerify = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!tokenInput.trim()) return;
 
-    const result = verifyDocumentByToken(tokenInput);
+    const result = await verifyDocumentByTokenAsync(tokenInput);
     setVerifiedDoc(result);
     setSearched(true);
   };
