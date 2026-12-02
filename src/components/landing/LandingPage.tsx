@@ -488,38 +488,6 @@ export const LandingPage: React.FC = () => {
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Masukkan nomor tiket resmi yang Anda terima saat pengajuan untuk memeriksa progres verifikasi Tata Usaha dan jadwal pengambilan berkas.
             </p>
-
-            <div className="pt-2 space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Uji Coba Nomor Tiket
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTicketInput('TKT-202610-0011');
-                    setTrackedTicket(
-                      serviceRequests.find(r => r.ticketNumber === 'TKT-202610-0011')
-                    );
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-800 hover:text-blue-700 border border-slate-200 hover:border-blue-300 font-mono text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  TKT-202610-0011 · Surat Terbit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTicketInput('TKT-202610-0024');
-                    setTrackedTicket(
-                      serviceRequests.find(r => r.ticketNumber === 'TKT-202610-0024')
-                    );
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-800 hover:text-blue-700 border border-slate-200 hover:border-blue-300 font-mono text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  TKT-202610-0024 · Menunggu TTD
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* Right Form & Tracking Result */}
@@ -529,7 +497,7 @@ export const LandingPage: React.FC = () => {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Contoh: TKT-202610-0011"
+                  placeholder="Masukkan nomor tiket permohonan"
                   value={ticketInput}
                   onChange={e => setTicketInput(e.target.value.toUpperCase())}
                   className="w-full pl-10 pr-4 py-3 text-sm font-mono font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white uppercase text-slate-900"

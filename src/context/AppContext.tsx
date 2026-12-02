@@ -50,6 +50,7 @@ import {
   subscribeAuthenticatedCollections,
   subscribePublicSchoolData,
   syncFirebaseUserProfile,
+  updateUserRoleInFirestore,
 } from '../services/firestoreService';
 
 const STORAGE_KEY_PREFIX = 'schoolserve_v1_';
@@ -62,7 +63,12 @@ interface AppContextType {
     usernameOrEmail: string,
     password: string
   ) => { success: boolean; error?: string; user?: UserProfile };
-  loginWithGoogle: () => Promise<{ success: boolean; error?: string; user?: UserProfile }>;
+  loginWithGoogle: () => Promise<{
+    success: boolean;
+    error?: string;
+    unauthorizedDomain?: string;
+    user?: UserProfile;
+  }>;
   registerStudent: (data: {
     name: string;
     username: string;
@@ -87,6 +93,9 @@ interface AppContextType {
   notifications: NotificationItem[];
   auditLogs: AuditLog[];
   schoolSettings: SchoolSettings;
+  registeredUsers: UserProfile[];
+  firestoreUsers: UserProfile[];
+  updateUserAccess: (userId: string, role: UserRole, activeStatus: boolean) => void;
 
   // Service Request actions
   createServiceRequest: (data: {
@@ -204,6 +213,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [users, setUsers] = useState<UserProfile[]>(() =>
     loadFromStorage<UserProfile[]>('school_users', INITIAL_USERS)
   );
+  const [firestoreUsers, setFirestoreUsers] = useState<UserProfile[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
     loadFromStorage<string | null>('current_user_id', null)
   );
@@ -317,6 +327,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         const unsubs = subscribeAuthenticatedCollections(fbUser, {
+          onUsers: (items) => setFirestoreUsers(items),
           onTemplates: (items) => setLetterTemplates(items),
           onRequests: (items) => setServiceRequests(items),
           onIssuedDocs: (items) => setIssuedDocuments(items),
@@ -399,6 +410,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loginWithGoogle = async (): Promise<{
     success: boolean;
     error?: string;
+    unauthorizedDomain?: string;
     user?: UserProfile;
   }> => {
     try {
@@ -419,10 +431,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: 'Jendela login Google ditutup sebelum selesai.' };
       }
       if (msg.includes('auth/unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'domain hosting';
         return {
           success: false,
-          error:
-            'Domain Vercel belum terdaftar di Firebase Authorized Domains. Tambahkan domain hosting ini di Firebase Console -> Authentication -> Settings.',
+          unauthorizedDomain: host,
+          error: `Domain "${host}" belum diizinkan di Firebase Authentication. Tambahkan domain tersebut di Firebase Console -> Authentication -> Settings -> Authorized domains.`,
         };
       }
       return { success: false, error: msg };
@@ -1361,6 +1374,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addAuditLog('UPDATE_TEMPLATE', 'LetterTemplate', template.id, `Memperbarui template ${template.name}`);
   };
 
+  const updateUserAccess = (userId: string, role: UserRole, activeStatus: boolean) => {
+    setFirestoreUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, role, activeStatus } : u))
+    );
+    setUsers((prev) => {
+      const next = prev.map((u) => (u.id === userId ? { ...u, role, activeStatus } : u));
+      saveToStorage('school_users', next);
+      return next;
+    });
+    if (auth.currentUser && firestoreUsers.some((u) => u.id === userId)) {
+      runFirestoreWrite(() => updateUserRoleInFirestore(userId, role, activeStatus));
+    }
+    addAuditLog('UPDATE_USER_ROLE', 'UserManagement', userId, `Mengubah peran menjadi ${role} (aktif: ${activeStatus})`);
+  };
+
   const addExpedition = (data: Omit<ExpeditionLog, 'id' | 'receiptNumber'>): ExpeditionLog => {
     const dateObj = new Date();
     const currentYear = dateObj.getFullYear().toString();
@@ -1436,6 +1464,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         notifications,
         auditLogs,
         schoolSettings,
+        registeredUsers: firestoreUsers.length > 0 ? firestoreUsers : users,
+        firestoreUsers,
+        updateUserAccess,
         createServiceRequest,
         verifyRequestByTU,
         requestRevision,

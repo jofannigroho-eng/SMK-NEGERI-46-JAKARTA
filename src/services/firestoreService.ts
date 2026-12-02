@@ -14,7 +14,7 @@ import {
 import { User as FirebaseUser } from 'firebase/auth';
 import {
   db,
-  BOOTSTRAPPED_ADMIN_EMAIL,
+  BOOTSTRAPPED_ADMIN_EMAILS,
   OperationType,
   handleFirestoreError,
   stripUndefined,
@@ -52,8 +52,10 @@ export function isBootstrappedAdminUser(user: FirebaseUser | null): boolean {
   return Boolean(
     user &&
       user.email &&
-      user.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
-      user.emailVerified
+      user.emailVerified &&
+      BOOTSTRAPPED_ADMIN_EMAILS.some(
+        (adminEmail) => adminEmail.toLowerCase() === user.email!.toLowerCase()
+      )
   );
 }
 
@@ -122,6 +124,23 @@ export async function syncFirebaseUserProfile(
     phone: firebaseUser.phoneNumber || '-',
     activeStatus: true,
   };
+}
+
+export async function updateUserRoleInFirestore(
+  userId: string,
+  role: UserRole,
+  activeStatus: boolean
+): Promise<void> {
+  const path = `users/${userId}`;
+  try {
+    await updateDoc(doc(db, 'users', userId), {
+      role,
+      activeStatus,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
 }
 
 export async function seedInitialFirestoreDataIfEmpty(firebaseUser: FirebaseUser): Promise<void> {
@@ -662,6 +681,7 @@ export function subscribePublicSchoolData(handlers: {
 export function subscribeAuthenticatedCollections(
   firebaseUser: FirebaseUser,
   handlers: {
+    onUsers?: (items: UserProfile[]) => void;
     onTemplates: (items: LetterTemplate[]) => void;
     onRequests: (items: ServiceRequest[]) => void;
     onIssuedDocs: (items: IssuedDocument[]) => void;
@@ -832,6 +852,45 @@ export function subscribeAuthenticatedCollections(
         (err) => handleFirestoreError(err, OperationType.LIST, 'expeditions')
       )
     );
+
+    if (handlers.onUsers) {
+      const onUsers = handlers.onUsers;
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'users'),
+          async (snap) => {
+            const loaded = await Promise.all(
+              snap.docs.map(async (userDoc) => {
+                const pub = userDoc.data();
+                let priv: Record<string, unknown> = {};
+                try {
+                  const privSnap = await getDoc(doc(db, 'users', userDoc.id, 'private', 'info'));
+                  if (privSnap.exists()) {
+                    priv = privSnap.data();
+                  }
+                } catch {
+                  // Ignore if private info missing
+                }
+                return {
+                  id: String(pub.id || userDoc.id),
+                  name: String(pub.name || 'Pengguna'),
+                  email: String(priv.email || '-'),
+                  username: priv.username ? String(priv.username) : undefined,
+                  nisn: priv.nisn ? String(priv.nisn) : undefined,
+                  nip: priv.nip ? String(priv.nip) : undefined,
+                  phone: priv.phone ? String(priv.phone) : undefined,
+                  role: (pub.role as UserRole) || 'SISWA',
+                  classOrGradYear: pub.classOrGradYear ? String(pub.classOrGradYear) : undefined,
+                  activeStatus: pub.activeStatus !== false,
+                } as UserProfile;
+              })
+            );
+            onUsers(loaded);
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'users')
+        )
+      );
+    }
   }
 
   return unsubs;

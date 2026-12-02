@@ -8,15 +8,38 @@ import {
   Clock, 
   ShieldAlert,
   Hash,
-  School
+  School,
+  Users,
+  Search
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { UserRole } from '../../types';
 
 export const MasterDataView: React.FC = () => {
-  const { schoolSettings, updateSchoolSettings, resetToInitialData } = useApp();
-  
+  const {
+    schoolSettings,
+    updateSchoolSettings,
+    resetToInitialData,
+    registeredUsers,
+    firestoreUsers,
+    isFirebaseAuth,
+    updateUserAccess,
+  } = useApp();
+
   const [formData, setFormData] = useState({ ...schoolSettings });
   const [isSaved, setIsSaved] = useState(false);
+  const [userSearch, setUserSearch] = useState('');
+
+  const filteredUsers = registeredUsers.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      u.role.toLowerCase().includes(q) ||
+      (u.nisn && u.nisn.includes(q))
+    );
+  });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -229,6 +252,104 @@ export const MasterDataView: React.FC = () => {
         </div>
 
       </form>
+
+      {/* Registered Users in Database */}
+      <section className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+              <Users className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Daftar Akun Pengguna ({registeredUsers.length})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                {isFirebaseAuth && firestoreUsers.length > 0
+                  ? 'Tersinkron langsung dengan Cloud Firestore (koleksi users).'
+                  : 'Menampilkan akun lokal. Masuk sebagai Admin dengan Google untuk melihat pendaftar Cloud Firestore.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Cari nama, email, atau peran..."
+              value={userSearch}
+              onChange={(e) => setUserSearch(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <th className="py-2.5 pr-3">Nama Pengguna</th>
+                <th className="py-2.5 px-3">Email / Identitas</th>
+                <th className="py-2.5 px-3">Kelas / Keterangan</th>
+                <th className="py-2.5 px-3">Peran</th>
+                <th className="py-2.5 pl-3 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredUsers.map((u) => (
+                <tr key={u.id} className="hover:bg-slate-50/70">
+                  <td className="py-2.5 pr-3 font-semibold text-slate-900 whitespace-nowrap">
+                    {u.name}
+                  </td>
+                  <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                    <div>{u.email}</div>
+                    {u.nisn && <div className="text-[10px] text-slate-400">NISN: {u.nisn}</div>}
+                  </td>
+                  <td className="py-2.5 px-3 text-slate-600">
+                    {u.classOrGradYear || '-'}
+                  </td>
+                  <td className="py-2.5 px-3">
+                    <select
+                      value={u.role}
+                      onChange={(e) =>
+                        updateUserAccess(u.id, e.target.value as UserRole, u.activeStatus)
+                      }
+                      className="px-2 py-1 text-[11px] font-semibold border border-slate-200 rounded-lg bg-white text-slate-800"
+                    >
+                      <option value="SISWA">SISWA</option>
+                      <option value="ALUMNI">ALUMNI</option>
+                      <option value="GURU">GURU</option>
+                      <option value="PETUGAS_TU">PETUGAS_TU</option>
+                      <option value="KEPALA_SEKOLAH">KEPALA_SEKOLAH</option>
+                      <option value="ADMIN">ADMIN</option>
+                    </select>
+                  </td>
+                  <td className="py-2.5 pl-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => updateUserAccess(u.id, u.role, !u.activeStatus)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                        u.activeStatus
+                          ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                      }`}
+                    >
+                      {u.activeStatus ? 'Aktif' : 'Nonaktif'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-slate-400">
+                    Tidak ada akun yang cocok dengan pencarian.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
     </div>
   );

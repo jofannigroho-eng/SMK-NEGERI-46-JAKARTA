@@ -26,15 +26,13 @@ export const DocumentVerificationModal: React.FC<DocumentVerificationModalProps>
   const { 
     verifyDocumentByToken,
     verifyDocumentByTokenAsync,
-    issuedDocuments, 
     schoolSettings, 
     serviceRequests, 
     letterTemplates,
     verificationModalToken,
-    setVerificationModalToken
   } = useApp();
   
-  const effectiveInitial = initialToken || verificationModalToken || 'VRF-982A-C71F-2026';
+  const effectiveInitial = initialToken || verificationModalToken || '';
   const [tokenInput, setTokenInput] = useState(effectiveInitial);
   const [searched, setSearched] = useState(false);
   const [verifiedDoc, setVerifiedDoc] = useState<IssuedDocument | undefined>(undefined);
@@ -105,11 +103,11 @@ export const DocumentVerificationModal: React.FC<DocumentVerificationModalProps>
           </div>
 
           {/* Token Search Input */}
-          <form onSubmit={handleVerify} className="space-y-2">
+          <form onSubmit={handleVerify} className="space-y-3">
             <div className="relative">
               <input
                 type="text"
-                placeholder="Contoh: VRF-982A-C71F-2026"
+                placeholder="Masukkan token verifikasi e-surat"
                 value={tokenInput}
                 onChange={e => setTokenInput(e.target.value.toUpperCase())}
                 className="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900"
@@ -117,29 +115,10 @@ export const DocumentVerificationModal: React.FC<DocumentVerificationModalProps>
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              {/* Quick sample chips */}
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                <span>Coba token demo:</span>
-                {issuedDocuments.slice(0, 2).map(d => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      setTokenInput(d.verificationToken);
-                      setVerifiedDoc(d);
-                      setSearched(true);
-                    }}
-                    className="font-mono text-blue-600 underline hover:text-blue-800"
-                  >
-                    {d.verificationToken}
-                  </button>
-                ))}
-              </div>
-
+            <div className="flex justify-end pt-1">
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-xs"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" />
                 <span>Cek Keabsahan</span>
