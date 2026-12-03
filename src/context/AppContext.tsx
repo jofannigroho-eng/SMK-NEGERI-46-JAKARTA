@@ -1426,6 +1426,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const resetToInitialData = () => {
     localStorage.clear();
+    setUsers(INITIAL_USERS);
     setServiceRequests(INITIAL_SERVICE_REQUESTS);
     setServiceCatalog(INITIAL_SERVICE_CATALOG);
     setLetterTemplates(INITIAL_LETTER_TEMPLATES);
